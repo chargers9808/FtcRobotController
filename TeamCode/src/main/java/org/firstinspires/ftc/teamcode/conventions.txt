@@ -1,0 +1,21 @@
+- NAMING -
+Standard distance unit = INCH
+Variables in camelCase
+Class in PascalCase
+Hardware ref in kebab case
+
+- IP Adresses -
+OnBot & Mangement: 192.168.43.1
+Panels: 192.168.43.1:8001
+Limelight: 192.168.43.1:5801
+
+
+- LIBRARIES -
+Pedro Pathing
+Panels
+
+- LINKS -
+https://visualizer.pedropathing.com/
+
+- POSITION -
+Origin is the middle of the field
