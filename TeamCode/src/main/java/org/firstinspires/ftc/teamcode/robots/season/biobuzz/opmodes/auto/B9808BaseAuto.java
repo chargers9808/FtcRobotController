@@ -1,11 +1,14 @@
 package org.firstinspires.ftc.teamcode.robots.season.biobuzz.opmodes.auto;
 
+import static org.firstinspires.ftc.teamcode.robots.base.StaticData.allianceColor;
 import static org.firstinspires.ftc.teamcode.robots.season.biobuzz.B9808Constants.FEED_COOLDOWN_MS;
 
 import com.pedropathing.geometry.Pose;
+import com.pedropathing.paths.PathChain;
 
 import org.firstinspires.ftc.teamcode.robots.base.RobotBase;
 import org.firstinspires.ftc.teamcode.robots.base.opmodes.BaseAuto;
+import org.firstinspires.ftc.teamcode.robots.base.opmodes.OpModeBase;
 import org.firstinspires.ftc.teamcode.robots.season.biobuzz.B9808Robot;
 
 public abstract class B9808BaseAuto<Robot extends RobotBase>  extends BaseAuto<B9808Robot> {
@@ -24,10 +27,12 @@ public abstract class B9808BaseAuto<Robot extends RobotBase>  extends BaseAuto<B
     protected final static int SHOOT_WAIT_PERIOD = 750;
     protected final static long FEED_WAIT_PERIOD = FEED_COOLDOWN_MS;
 
-    protected int returnState = 0;
+    protected PathChain startToShootPreload;
+    protected PathChain parkPath;
 
-    abstract Pose getStartPose();
-    abstract Pose getParkPose();
+    abstract protected Pose getStartPose();
+
+    abstract protected Pose getParkPose();
 
     @Override
     protected B9808Robot instantiateRobot() {
@@ -65,11 +70,12 @@ public abstract class B9808BaseAuto<Robot extends RobotBase>  extends BaseAuto<B
                 }
                 break;
             case UNLOAD_FINAL_STATE:
-                setPathState( returnState, true);
+                setPathState(returnState, true);
                 break;
             case END_STATE:
                 robot.toggleSubsystems(false);
                 break;
         }
     }
+
 }

@@ -11,6 +11,7 @@ public abstract class BaseAuto<Robot extends RobotBase> extends OpModeBase<Robot
     protected Timer pathTimer = new Timer();
     protected Timer actionTimer = new Timer();
     private int pathState = 0;
+    protected int returnState = 0;
 
     /**
      * See <a href="https://pedropathing.com/docs/pathing/examples/auto">Example Auto (Pedro Pathing)</a>
@@ -52,6 +53,11 @@ public abstract class BaseAuto<Robot extends RobotBase> extends OpModeBase<Robot
         pathState = pState;
         pathTimer.resetTimer();
         if (resetActionTimer) actionTimer.resetTimer();
+    }
+
+    protected void setPathStateThenContinue(int pState, boolean resetActionTimer) {
+        returnState = pathState + 1;
+        setPathState(pState, resetActionTimer);
     }
 
     protected void nextState(boolean resetActionTimer) {

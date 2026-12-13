@@ -70,6 +70,8 @@ public abstract class RobotBase {
 
     protected HardwareMap map;
 
+    protected double FINAL_T_VALUE = 0.97;
+
     public double speedFactor = 1;
     public boolean isRobotCentric = false;
     public static boolean isSlowMode = false;
@@ -191,5 +193,9 @@ public abstract class RobotBase {
         if (follower != null) {
             follower.followPath( path );
         }
+    }
+
+    public boolean atDestination() {
+        return follower.getCurrentTValue() > this.FINAL_T_VALUE;
     }
 }

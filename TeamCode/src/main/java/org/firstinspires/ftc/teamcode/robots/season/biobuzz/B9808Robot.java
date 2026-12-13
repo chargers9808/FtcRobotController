@@ -10,15 +10,17 @@ import com.pedropathing.math.Vector;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.Servo;
 
 import static org.firstinspires.ftc.teamcode.robots.base.StaticData.allianceColor;
+
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.teamcode.hardware.controllers.motor.VelocityPIDFMotorController;
+import org.firstinspires.ftc.teamcode.hardware.controllers.servo.ServoTimerController;
 import org.firstinspires.ftc.teamcode.hardware.drivetrain.pedroPathing.B9808Constants;
 import org.firstinspires.ftc.teamcode.robots.base.RobotBase;
 import org.firstinspires.ftc.teamcode.robots.base.opmodes.OpModeBase;
 import org.firstinspires.ftc.teamcode.util.TimerEx;
-import org.firstinspires.ftc.teamcode.util.info.HardwareInfo;
 import org.firstinspires.ftc.teamcode.util.math.RollingAverage;
 
 @Configurable
@@ -28,7 +30,10 @@ public class B9808Robot extends RobotBase {
     private boolean intakeOn = false;
     private boolean reverseIntake = false;
 
+    private ServoTimerController armServoController;
+
     private boolean isFiring = false;
+    private boolean autoAim = false;
 
     private DcMotorEx feed;
     private boolean feedOn = false;
@@ -41,13 +46,9 @@ public class B9808Robot extends RobotBase {
     private boolean flywheelReady = false;
 
     private double flywheelMotorTargetPower = .60;
-    private static double flywheelTargetVelocity = 1040;
-
-    private final boolean USE_FLYWHEEL_PID = false;
-
+    private static double flywheelTargetVelocity = 1112; //1040;
 
     private RollingAverage velocitySmoothing = new RollingAverage(7);
-
 
     @Override
     public void init(HardwareMap hardwareMap, Pose startPose, OpModeBase.AllianceColor allianceColor) {
@@ -64,23 +65,27 @@ public class B9808Robot extends RobotBase {
         feed.setDirection(FEED_DIRECTION);
         feed.setCurrentAlert(FEED_CURRENT_THRESHOLD_AMPS, CurrentUnit.AMPS);
 
+        Servo armServo = hardwareMap.get(Servo.class, ARM_DEVICE_NAME);
+        armServoController = new ServoTimerController(armServo, ARM_SERVO_UP);
+
         flywheelMotor = hardwareMap.get(DcMotorEx.class, FLYWHEEL_MOTOR_DEVICE_NAME);
         flywheelMotor.setDirection(FLYWHEEL_MOTOR_DIRECTION);
 
         if (USE_FLYWHEEL_PID) {
-            flywheelController = new VelocityPIDFMotorController(
-                    flywheelMotor,
-                    "flywheel",
-                    FLYWHEEL_PIDF_COEFFICIENTS,
-                    HardwareInfo.GOBILDA_5203_YELLOW_JACKET_MOTOR_6000_RPM.ENCODER_RESOLUTION_PPR,
-                    FLYWHEEL_GEAR_RATIO,
-                    FLYWHEEL_MAX_POWER
-            );
+//            flywheelController = new VelocityPIDFMotorController(
+//                    flywheelMotor,
+//                    "flywheel",
+//                    FLYWHEEL_PIDF_COEFFICIENTS,
+//                    HardwareInfo.GOBILDA_5203_YELLOW_JACKET_MOTOR_6000_RPM.ENCODER_RESOLUTION_PPR,
+//                    FLYWHEEL_GEAR_RATIO,
+//                    FLYWHEEL_MAX_POWER
+//            );
 
             flywheelController.setTargetVelocity(flywheelTargetVelocity);
         } else {
             if( USE_FLYWHEEL_VELOCITY_CONTROL) {
-                flywheelMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+                //flywheelMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+                flywheelMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, FLYWHEEL_PIDF_COEFFICIENTS);
             }
             flywheelReady = true;
         }
@@ -109,20 +114,45 @@ public class B9808Robot extends RobotBase {
         return B9808Constants.createFollower(hardwareMap);
     }
 
-    public void aimRobot() {
-        boolean changeheading = false;
-        double targetHeading = 0;
-        double dist = pose().getY();
-        if( allianceColor == OpModeBase.AllianceColor.RED ) {
-            if( dist < 72 ) {
-                changeheading = true;
-                targetHeading = TARGET_ANGLE_BY_Y.interpolate(dist);
-            }
-        } else {
+    private double launchTargetHeading() {
+        return this.getLaunchHeading( pose() );
+    }
 
+    public double getLaunchHeading( Pose p ) {
+        return this.getLaunchHeading(p.getX(), p.getY());
+    }
+
+    public double getLaunchHeading(double x, double y) {
+        double centerLine = allianceColor == OpModeBase.AllianceColor.RED ? -14 : 14;
+        double yOffset = y - centerLine;
+        double targetHeading = TARGET_ANGLE_BY_Y.interpolate(Math.abs(yOffset));
+        if( y < centerLine ) {
+            targetHeading *= -1;
         }
-        if( changeheading) {
-            this.follower.turnToDegrees(targetHeading);
+       if( x < 0 ) {
+           targetHeading = 180 - targetHeading;
+       }
+        return targetHeading;
+    }
+
+    public Pose getShootingPose( double x, double y ) {
+        return new Pose( x, y, this.getLaunchHeading(x,y));
+    }
+
+    public void armUp() {
+        armServoController.setPosition(ARM_SERVO_UP, ARM_SERVO_TIME_MS, ARM_SERVO_UP);
+    }
+
+    public void armDown() {
+        armServoController.setPosition(ARM_SERVO_DOWN, ARM_SERVO_TIME_MS, ARM_SERVO_UP);
+    }
+
+    public void aimRobot(boolean force) {
+        if( this.autoAim || force ) {
+            double targetHeading = launchTargetHeading();
+            if (Math.abs(targetHeading - pose().getHeading()) > SHOOTING_HEADING_THRESHOLD) {
+                this.follower.turnToDegrees(targetHeading);
+            }
         }
     }
 
@@ -160,6 +190,10 @@ public class B9808Robot extends RobotBase {
         }
     }
 
+    public void humanReset() {
+        this.follower.setPose( HUMAN_RESET_POSE );
+    }
+
     public void subsystemReset(boolean state) {
         this.intakeOn = state;
         this.flywheelOn = state;
@@ -173,7 +207,7 @@ public class B9808Robot extends RobotBase {
         if( USE_FLYWHEEL_PID ) {
             return flywheelReady;
         } else {
-            return flywheelMotor.getVelocity() >= flywheelTargetVelocity;
+            return Math.abs(flywheelMotor.getVelocity() - flywheelTargetVelocity) <= FLYWHEEL_VELOCITY_MARGIN_RPM;
         }
     }
 
@@ -192,17 +226,10 @@ public class B9808Robot extends RobotBase {
             telemetry.addData("Flywheel Velocity (RPM)", flywheelMotor.getVelocity());
             telemetry.addData("Flywheel Power (%)", flywheelMotor.getPower());
         }
-        telemetry.addData("Intake Velocity (RPM)", intake.getVelocity());
-        telemetry.addData("Intake Power (%)", intake.getPower());
 
-        telemetry.addData("Feed Velocity (RPM)", feed.getVelocity());
-        telemetry.addData("Feed Power (%)", feed.getPower());
-
-        telemetry.addData("feedRunElapsed", feedRunTimer.getElapsedTime());
-        telemetry.addData("feedRunThreshold", feedRunTimer.getThreshold());
-        telemetry.addData("feedCooldownElapsed", feedCooldownTimer.getElapsedTime());
-        telemetry.addData("feedCooldownThreshold", feedCooldownTimer.getThreshold());
-        telemetry.addData("feedOn", feedOn);
+        telemetry.addData("Shooting Heading", this.launchTargetHeading());
+        telemetry.addData("AutoAim", this.autoAim);
+        telemetry.addData("Arm", this.armServoController.getServo().getPosition());
     }
 
     @Override
@@ -217,6 +244,8 @@ public class B9808Robot extends RobotBase {
         if( USE_FLYWHEEL_PID ) {
             double flywheelError = flywheelController.getError();
             flywheelReady = Math.abs(flywheelError) <= FLYWHEEL_VELOCITY_MARGIN_RPM && flywheelOn;
+        } else {
+            flywheelMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, FLYWHEEL_PIDF_COEFFICIENTS);
         }
 
         double intakePower = 0.0;
@@ -243,10 +272,14 @@ public class B9808Robot extends RobotBase {
         feed.setPower(feedPower);
 
         if( ! USE_FLYWHEEL_PID ) {
-            if( USE_FLYWHEEL_VELOCITY_CONTROL) {
-                flywheelMotor.setVelocity( flywheelOn ? flywheelTargetVelocity : 0 );
+            if( reverseIntake ) {
+                flywheelMotor.setPower( -1.0 );
             } else {
-                flywheelMotor.setPower(flywheelOn ? flywheelMotorTargetPower : 0);
+                if (USE_FLYWHEEL_VELOCITY_CONTROL) {
+                    flywheelMotor.setVelocity(flywheelOn ? flywheelTargetVelocity : 0);
+                } else {
+                    flywheelMotor.setPower(flywheelOn ? flywheelMotorTargetPower : 0);
+                }
             }
         }
 

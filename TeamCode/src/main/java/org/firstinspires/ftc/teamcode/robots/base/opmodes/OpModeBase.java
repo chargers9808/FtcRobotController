@@ -65,13 +65,13 @@ public abstract class OpModeBase<Robot extends RobotBase> extends OpMode {
         gamepadMapping1 = instantiateGamepadMapping1();
         gamepadMapping2 = instantiateGamepadMapping2();
 
-        Pose startPose = Optional.ofNullable(instantiateStartPose())
-                .orElse(new Pose(0, 0));
-        StaticData.lastPose = startPose;
-
         AllianceColor allianceColor = Optional.ofNullable(instantiateAllianceColor())
                 .orElse(OpModeBase.AllianceColor.BLUE);
         StaticData.allianceColor = allianceColor;
+
+        Pose startPose = Optional.ofNullable(instantiateStartPose())
+                .orElse(new Pose(0, 0));
+        StaticData.lastPose = startPose;
 
         robot.init(hardwareMap, startPose, allianceColor);
 
@@ -137,7 +137,9 @@ public abstract class OpModeBase<Robot extends RobotBase> extends OpMode {
         return opmodeTimer.getElapsedTimeSeconds();
     }
 
-
+    public void addTelemetryData(String key, Object value) {
+        telemetryManager.addData( key, value);
+    }
 
     protected abstract Robot instantiateRobot();
     protected abstract Pose instantiateStartPose();

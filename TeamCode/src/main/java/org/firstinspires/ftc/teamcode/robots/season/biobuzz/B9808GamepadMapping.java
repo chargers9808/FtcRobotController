@@ -19,18 +19,16 @@ public class B9808GamepadMapping extends PrimaryDriverGamepadMapping<B9808Robot>
 
     @Override
     public void onBPressed() {
-        robot.fire();
+        robot.armUp();
     }
 
     @Override
     public void onAPressed() {
-        robot.aimRobot();
     }
 
     @Override
     public void onXPressed() {
-
-
+        robot.armDown();
     }
 
     @Override
@@ -51,7 +49,7 @@ public class B9808GamepadMapping extends PrimaryDriverGamepadMapping<B9808Robot>
     @Override
     public void rightTrigger(float val) {
         if (val > 0.05 && robot.isReadyToShoot()){
-            robot.aimRobot();
+            robot.aimRobot(false);
             robot.fire();
             gamepad.rumble(200);
         } else {
@@ -91,23 +89,20 @@ public class B9808GamepadMapping extends PrimaryDriverGamepadMapping<B9808Robot>
 
     @Override
     public void onDpadUpPressed() {
-        //robot.changeFlywheelTarget( FW_DELTA );
-        robot.changeFeedRuntime( FEED_DELTA_MS );
+        robot.humanReset();
     }
 
     @Override
     public void onDpadRightPressed() {
-        robot.changeFeedCooldown( FEED_DELTA_MS );
+
     }
 
     @Override
     public void onDpadDownPressed() {
-        robot.changeFeedRuntime( -FEED_DELTA_MS );
-        //robot.changeFlywheelTarget( - FW_DELTA );
+
     }
 
     @Override
     public void onDpadLeftPressed() {
-        robot.changeFeedCooldown( -FEED_DELTA_MS );
     }
 }
